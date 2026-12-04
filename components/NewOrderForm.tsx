@@ -220,19 +220,21 @@ export function NewOrderForm({ settings }: { settings: ClientSettings }) {
         </div>
       </div>
 
-      <div className="stack" style={{ gap: 8 }}>
-        <strong style={{ fontSize: "0.9rem" }}>Send link by</strong>
-        <div className="chips">
-          {(["whatsapp", "sms", "both"] as const).map((c) => (
-            <button type="button" key={c} className="chip" aria-pressed={channel === c} onClick={() => setChannel(c)}>
-              {CHANNEL_LABEL[c]}
-            </button>
-          ))}
+      {settings.whatsappEnabled && (
+        <div className="stack" style={{ gap: 8 }}>
+          <strong style={{ fontSize: "0.9rem" }}>Send link by</strong>
+          <div className="chips">
+            {(["whatsapp", "sms", "both"] as const).map((c) => (
+              <button type="button" key={c} className="chip" aria-pressed={channel === c} onClick={() => setChannel(c)}>
+                {CHANNEL_LABEL[c]}
+              </button>
+            ))}
+          </div>
+          {channel === "whatsapp" && settings.smsFallback && (
+            <span className="small muted">If they&rsquo;re not on WhatsApp, it goes by text instead.</span>
+          )}
         </div>
-        {channel === "whatsapp" && settings.smsFallback && (
-          <span className="small muted">If they&rsquo;re not on WhatsApp, it goes by text instead.</span>
-        )}
-      </div>
+      )}
 
       <div className="preview">
         {totalPence > 0 ? (

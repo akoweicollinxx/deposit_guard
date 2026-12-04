@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Message, Order } from "@/lib/db";
 
 /** Polls the staff orders endpoint. Polling also drives the server-side sweep (expiry + reminders). */
-export function useOrders(intervalMs = 8000) {
+export function useOrders(intervalMs = 4000) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loaded, setLoaded] = useState(false);

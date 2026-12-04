@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { config, isDemoPayments } from "@/lib/config";
 import { getOrder } from "@/lib/db";
+import { syncCheckout } from "@/lib/orders";
 import { dayAndTime, money } from "@/lib/format";
 import { fmtTime } from "@/lib/fmt";
 
@@ -17,7 +18,8 @@ export default async function CustomerOrderPage({
 }) {
   const { id } = await params;
   const sp = await searchParams;
-  const o = getOrder(id);
+  // Coming back from Stripe Checkout: check with Stripe directly instead of waiting on the webhook.
+  const o = sp.paid === "1" ? await syncCheckout(id) : getOrder(id);
   if (!o) notFound();
 
   const hold = o.mode === "hold";

@@ -36,6 +36,7 @@ export async function notify(event: NotifyEvent, order: Order, extra: { refunded
   const body = textFor(event, order, extra);
 
   try {
+    if (config.messagingProvider === "clicksend") return await viaClickSend(event, order, to, body);
     if (config.messagingProvider === "make") return await viaMake(event, order, to, channels, body, extra);
     if (config.messagingProvider === "twilio") return await viaTwilio(event, order, to, channels, body);
     for (const ch of channels) {
@@ -68,6 +69,52 @@ function textFor(event: NotifyEvent, o: Order, extra: { refunded?: boolean }): s
     case "kitchen_new_order":
       return kitchenText(o);
   }
+}
+
+// ---------------------------------------------------------------------------
+// ClickSend: texts sent straight from the app. One ClickSend account serves every
+// restaurant; each restaurant's texts show its own name or its own verified mobile.
+// ---------------------------------------------------------------------------
+
+/**
+ * The sender a customer sees. Either an E.164 mobile number the restaurant verified
+ * in ClickSend, or an alphanumeric name: 3–11 letters/numbers (UK networks drop the rest).
+ */
+export function smsSender(): string {
+  const raw = (config.smsSender || config.restaurantName).trim();
+  if (/^[+0]\d[\d\s-]{7,}$/.test(raw)) return normalisePhone(raw) ?? raw;
+  const alpha = raw.replace(/[^A-Za-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  const name = alpha.length > 11 ? alpha.replace(/\s/g, "") : alpha;
+  return name.slice(0, 11) || "DepositGrd";
+}
+
+async function viaClickSend(event: NotifyEvent, o: Order, to: string, body: string) {
+  let delivery: string;
+  try {
+    const res = await fetch(`${config.clicksendApiUrl}/sms/send`, {
+      method: "POST",
+      headers: {
+        Authorization: "Basic " + Buffer.from(`${config.clicksendUsername}:${config.clicksendApiKey}`).toString("base64"),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messages: [{ source: "depositguard", from: smsSender(), to, body, custom_string: `${o.code}:${event}` }],
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      response_code?: string;
+      response_msg?: string;
+      data?: { messages?: { status?: string; message_id?: string }[] };
+    };
+    const msg = json.data?.messages?.[0];
+    if (res.ok && msg?.status === "SUCCESS") delivery = `clicksend:${msg.message_id}`;
+    else delivery = msg?.status ? `error:${msg.status}` : `error:${json.response_code ?? res.status} ${json.response_msg ?? ""}`.trim();
+  } catch (err) {
+    delivery = `error:clicksend ${(err as Error).message}`;
+  }
+  saveMessage({ order_id: o.id, to_phone: to, body, kind: event, channel: "sms", delivery });
+  if (delivery.startsWith("error")) console.error(`[notify:clicksend] #${o.code} ${event}: ${delivery}`);
 }
 
 // ---------------------------------------------------------------------------

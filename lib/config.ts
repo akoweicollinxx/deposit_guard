@@ -53,16 +53,27 @@ export const config = {
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
 
-  /** "make" (Make.com webhook sends WhatsApp + SMS), "twilio" (app sends directly) or "demo" (log only).
+  /** "clicksend" (app sends texts via ClickSend), "make" (Make.com sends WhatsApp + SMS),
+   *  "twilio" (app sends via Twilio) or "demo" (log only).
    *  Left blank, it is picked from whichever credentials are set. */
   messagingProvider: pickProvider(),
   makeWebhookUrl: process.env.MAKE_WEBHOOK_URL || "",
-  /** Channel pre-selected on the order form: "whatsapp", "sms" or "both". */
-  defaultChannel: (["whatsapp", "sms", "both"].includes(process.env.DEFAULT_CHANNEL ?? "")
-    ? process.env.DEFAULT_CHANNEL
-    : "whatsapp") as "whatsapp" | "sms" | "both",
+  /** WhatsApp is only offered when the provider can actually send it. */
+  whatsappEnabled: whatsappAvailable(),
+  /** Channel pre-selected on the order form. Always "sms" when WhatsApp isn't available. */
+  defaultChannel: pickDefaultChannel(),
   /** If a WhatsApp message can't be delivered (e.g. number not on WhatsApp), send it as a text instead. */
   smsFallback: process.env.SMS_FALLBACK !== "false",
+
+  clicksendUsername: process.env.CLICKSEND_USERNAME || "",
+  clicksendApiKey: process.env.CLICKSEND_API_KEY || "",
+  clicksendApiUrl: (process.env.CLICKSEND_API_URL || "https://rest.clicksend.com/v3").replace(/\/$/, ""),
+  /**
+   * Who the text appears to come from: the restaurant's name (up to 11 letters/numbers,
+   * e.g. "MamasKitch") or its own mobile number verified in ClickSend (e.g. +447700900123).
+   * Defaults to the restaurant name, shortened.
+   */
+  smsSender: process.env.SMS_SENDER || "",
 
   twilioSid: process.env.TWILIO_ACCOUNT_SID || "",
   twilioToken: process.env.TWILIO_AUTH_TOKEN || "",
@@ -81,10 +92,27 @@ export const config = {
 export const isDemoPayments = () => !config.stripeSecretKey;
 export const isDemoMessaging = () => config.messagingProvider === "demo";
 
-function pickProvider(): "make" | "twilio" | "demo" {
+export type MessagingProvider = "clicksend" | "make" | "twilio" | "demo";
+
+function pickProvider(): MessagingProvider {
   const explicit = process.env.MESSAGING_PROVIDER;
-  if (explicit === "make" || explicit === "twilio" || explicit === "demo") return explicit;
+  if (explicit === "clicksend" || explicit === "make" || explicit === "twilio" || explicit === "demo") return explicit;
+  if (process.env.CLICKSEND_USERNAME && process.env.CLICKSEND_API_KEY) return "clicksend";
   if (process.env.MAKE_WEBHOOK_URL) return "make";
   if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) return "twilio";
   return "demo";
+}
+
+function whatsappAvailable(): boolean {
+  const p = pickProvider();
+  if (p === "make") return true;
+  if (p === "twilio") return !!process.env.TWILIO_WHATSAPP_FROM;
+  if (p === "demo") return process.env.WHATSAPP_ENABLED === "true";
+  return false; // ClickSend: texts only
+}
+
+function pickDefaultChannel(): "whatsapp" | "sms" | "both" {
+  if (!whatsappAvailable()) return "sms";
+  const c = process.env.DEFAULT_CHANNEL;
+  return c === "sms" || c === "both" || c === "whatsapp" ? c : "whatsapp";
 }

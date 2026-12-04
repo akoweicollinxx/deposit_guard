@@ -60,7 +60,8 @@ export async function placeOrder(raw: NewOrderInput): Promise<Order> {
     deposit_pence: plan.amountPence,
     deposit_pct: plan.pct,
     mode: plan.mode,
-    channel: input.channel ?? config.defaultChannel,
+    // Texts only unless the messaging provider can send WhatsApp.
+    channel: config.whatsappEnabled ? (input.channel ?? config.defaultChannel) : "sms",
     pickup_at: pickup.toISOString(),
     pay_by: payBy.toISOString(),
   });
@@ -160,6 +161,28 @@ export async function confirmOrder(
   await notify("confirmed", order);
   await notify("kitchen_new_order", order);
   return order;
+}
+
+/**
+ * Ask Stripe directly whether an order's checkout has been paid, and confirm it if so.
+ * Backup for the webhook: called when the customer lands back on their order page
+ * after paying, so a missed or delayed webhook never leaves a paid order stuck.
+ */
+export async function syncCheckout(orderId: string): Promise<Order | null> {
+  const order = getOrder(orderId);
+  if (!order || order.status !== "awaiting_payment" || isDemoPayments() || !order.checkout_session_id) return order;
+  try {
+    const s = await stripe().checkout.sessions.retrieve(order.checkout_session_id);
+    const piId = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+    if (s.status !== "complete" || !piId) return order;
+    const pi = await stripe().paymentIntents.retrieve(piId);
+    if (pi.status === "succeeded" || pi.status === "requires_capture") {
+      return await confirmOrder(orderId, { paymentIntentId: piId, source: "checked with Stripe on return" });
+    }
+  } catch (err) {
+    console.error(`[sync] couldn't check checkout for #${order.code}`, err);
+  }
+  return getOrder(orderId);
 }
 
 /** Customer didn't pay in time. */
@@ -299,7 +322,7 @@ let sweeping: Promise<SweepResult> | null = null;
 type SweepResult = { released: number; reminded: number; confirmedLate: number };
 
 export async function sweep(force = false): Promise<SweepResult> {
-  if (!force && Date.now() - lastSweep < 15_000) return { released: 0, reminded: 0, confirmedLate: 0 };
+  if (!force && Date.now() - lastSweep < 5_000) return { released: 0, reminded: 0, confirmedLate: 0 };
   if (sweeping) return sweeping;
   lastSweep = Date.now();
   sweeping = doSweep().finally(() => (sweeping = null));
@@ -311,7 +334,14 @@ async function doSweep(): Promise<SweepResult> {
   const nowMs = Date.now();
 
   for (const o of listOrders({ statuses: ["awaiting_payment"] })) {
-    if (new Date(o.pay_by).getTime() > nowMs) continue;
+    if (new Date(o.pay_by).getTime() > nowMs) {
+      // Still inside the payment window: ask Stripe in case the webhook was missed.
+      if (!isDemoPayments() && nowMs - new Date(o.created_at).getTime() > 10_000) {
+        const synced = await syncCheckout(o.id);
+        if (synced?.status === "confirmed") result.confirmedLate++;
+      }
+      continue;
+    }
     const { alreadyPaid } = await expireCheckout(o);
     if (alreadyPaid) {
       await confirmOrder(o.id, { paymentIntentId: alreadyPaid, source: "sweep (webhook missed)" });

@@ -10,8 +10,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB">
-      <body>{children}</body>
-    </html>
+    <html lang="en-GB" suppressHydrationWarning>
+    <body suppressHydrationWarning>{children}</body>
+   </html>
   );
 }

@@ -4,7 +4,7 @@ import { NavLinks } from "./NavLinks";
 
 export function StaffShell({ children }: { children: ReactNode }) {
   const s = clientSettings();
-  const demo = [s.demoPayments && "payments", s.demoSms && "WhatsApp/SMS messages"].filter(Boolean).join(" and ");
+  const demo = [s.demoPayments && "payments", s.demoSms && "text messages"].filter(Boolean).join(" and ");
   return (
     <>
       <header className="topbar">
@@ -16,7 +16,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </header>
       {demo && (
         <div className="demo-banner">
-          Demo mode: {demo} are simulated. Add Stripe keys{s.demoSms ? " and MAKE_WEBHOOK_URL (or Twilio)" : ""} in <code>.env</code> to go live.
+          Demo mode: {demo} are simulated. Add your Stripe{s.demoSms ? " and ClickSend" : ""} keys in <code>.env.local</code> to go live.
         </div>
       )}
       {children}

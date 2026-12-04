@@ -10,7 +10,8 @@ export type ClientSettings = {
   holdMinutes: number;
   demoPayments: boolean;
   demoSms: boolean;
-  messagingProvider: "make" | "twilio" | "demo";
+  messagingProvider: "clicksend" | "make" | "twilio" | "demo";
+  whatsappEnabled: boolean;
   defaultChannel: "whatsapp" | "sms" | "both";
   smsFallback: boolean;
 };
@@ -26,6 +27,7 @@ export function clientSettings(): ClientSettings {
     demoPayments: isDemoPayments(),
     demoSms: isDemoMessaging(),
     messagingProvider: config.messagingProvider,
+    whatsappEnabled: config.whatsappEnabled,
     defaultChannel: config.defaultChannel,
     smsFallback: config.smsFallback,
   };
