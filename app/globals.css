@@ -179,3 +179,36 @@ textarea { resize: vertical; min-height: 84px; }
 .chan { font-weight: 700; font-size: 0.72rem; padding: 0 6px; border-radius: 4px; }
 .chan-whatsapp { background: #dcf8e6; color: #0b7a3a; }
 .chan-sms { background: var(--info-bg); color: var(--info); }
+
+/* ---- Small screens (phones) ---------------------------------------------- */
+.nav a, .nav button { white-space: nowrap; }
+.order-top { flex-wrap: wrap; row-gap: 6px; }
+.order-top strong { min-width: 0; overflow-wrap: anywhere; }
+.msg-head { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
+.msg > div:last-child, .order-items, .ticket-items { overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .shell { padding: 0 16px 40px; }
+  .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  .brand small { display: none; }
+  /* Nav drops to its own full-width row; scrolls sideways if it still doesn't fit. */
+  .nav { margin-left: 0; width: 100%; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { flex: 1; text-align: center; padding: 9px 12px; background: rgb(255 255 255 / 0.06); }
+  .nav a.active { background: #fff; }
+  .nav button { padding: 9px 8px; }
+  .page-head { padding: 20px 0 14px; }
+  h1 { font-size: 1.4rem; }
+  .card { padding: 16px; }
+  .demo-banner { font-size: 0.8rem; padding: 8px 16px; }
+  .stat-value { font-size: 1.25rem; }
+  /* Kitchen header: keep the sound toggle on one line. */
+  .kitchen .nav a { flex: 0 0 auto; }
+  .kitchen .nav button { flex: 1; text-align: left; }
+  .ticket-time { font-size: 1.7rem; }
+}
+
+@media (max-width: 380px) {
+  .order-actions .btn-sm { flex: 1 1 auto; }
+  .chip { padding: 8px 12px; }
+}
